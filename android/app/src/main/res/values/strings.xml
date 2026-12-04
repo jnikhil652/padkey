@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shade_guard_desc">Keeps the notification shade closed while PadKey is open, so swiping down from the top edge of the touchpad doesn\'t pull it down. Does nothing when PadKey is in the background and reads no screen content.</string>
+</resources>

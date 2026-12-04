@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         server.onChange = { [weak self] in self?.refreshIcon() }
         server.start()
+        Blackout.shared.start()
         // Ask for Accessibility once at launch (shows the system dialog).
         _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         if ProcessInfo.processInfo.environment["PADKEY_TEST_PIN"] != nil { _ = Pairing.shared.open() }   // headless test pairing

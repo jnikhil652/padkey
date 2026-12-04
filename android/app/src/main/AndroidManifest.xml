@@ -32,6 +32,17 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Keeps the notification shade closed while PadKey is in front (see ShadeGuard.kt). Off until the user enables it. -->
+        <service
+            android:name=".ShadeGuard"
+            android:exported="false"
+            android:label="PadKey: block notification shade"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/shade_guard" />
+        </service>
         <!-- Camera photos for "share photo" are written to cache/camera and shared with the camera app through this. -->
         <provider
             android:name="androidx.core.content.FileProvider"

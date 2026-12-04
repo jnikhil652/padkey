@@ -86,7 +86,7 @@ final class Server {
             ProcessInfo.processInfo.endActivity(a)
             activity = nil
         }
-        Blackout.shared.keepDisplayAwake(any)
+        Blackout.shared.phonesConnected(any)
     }
 
     func start() {
@@ -315,6 +315,7 @@ private final class Conn {
         func num(_ k: String) -> Double { (o[k] as? NSNumber)?.doubleValue ?? 0 }
         func int(_ k: String, _ def: Int = 0) -> Int { (o[k] as? NSNumber)?.intValue ?? def }
         let inj = server.injector
+        if !["ping", "screen", "displaysleep", "wake"].contains(t) { Blackout.shared.noteInput() }
 
         switch t {
         case "ping":

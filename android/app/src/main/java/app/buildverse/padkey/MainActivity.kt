@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +68,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -76,8 +78,36 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.alpha
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : ComponentActivity() {
+    /** Status bar hidden on the phone the whole time PadKey is in front, so a swipe down from the top only peeks the
+     *  status bar (it hides again by itself) instead of pulling the notification shade over the touchpad.
+     *  Android gives apps no way to block the shade outright (only screen pinning, which also blocks Home), so a
+     *  second swipe while the bar is showing can still open it. The navigation bar stays, so swipe-up Home is one gesture.
+     *  Re-applied on every focus gain: the system can bring the bar back after a dialog, the shade or app switching. */
+    private fun hideStatusBar() {
+        if (isTv(this)) return
+        val c = WindowCompat.getInsetsController(window, window.decorView)
+        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        c.hide(WindowInsetsCompat.Type.statusBars())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideStatusBar()
+        else ShadeGuard.instance?.dismissSoon()   // focus lost while still in front: most likely the shade (no-op otherwise)
+    }
+
+    override fun onResume() { super.onResume(); ShadeGuard.foreground = !isTv(this) }
+    override fun onPause() { ShadeGuard.foreground = false; super.onPause() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -118,6 +148,18 @@ fun App() {
         Prefs.screen = !Prefs.screen; Prefs.save()
         PadClient.screen(Prefs.screen, Prefs.display)
     }
+    // Full-screen mirror: only offered when the mirrored Mac display is portrait (monitor rotated 90°), where it
+    // matches the phone's shape and fills it. Leaves automatically if the display turns landscape or the mirror stops.
+    val macPortrait = PadClient.screenH > PadClient.screenW && PadClient.screenW > 0
+    var full by rememberSaveable { mutableStateOf(false) }
+    val canFull = mirror && macPortrait && PadClient.connected
+    LaunchedEffect(canFull) { if (!canFull) full = false }
+    // Full-screen touchpad: the main screen when Prefs.startFull (default), else opened with ⛶ in the touchpad's corner.
+    // ✕ leaves it for the classic layout until PadKey is next opened from scratch.
+    var fullPad by rememberSaveable { mutableStateOf(Prefs.startFull) }
+    // 3-finger tap on any trackpad: back to the plain full-screen touchpad (mirror full screen left, panels closed).
+    val kb = LocalSoftwareKeyboardController.current
+    val goPad: () -> Unit = { kb?.hide(); typing = false; full = false; fullPad = true }
 
     // Keyboard (IME) height above the nav bar. Third-party keyboards such as Fleksy change height while typing
     // (suggestion bar, emoji row...), so layout uses the tallest height seen since it opened: the touchpad
@@ -130,11 +172,14 @@ fun App() {
     val imeNowDp = with(density) { imeNow.toDp() }
     val imeMaxDp = with(density) { imeMax.toDp() }
 
+    if (fullPad) FullScreen(pad = true, onConnect = { showConnect = true }, onSettings = { showSettings = true }, onHome = goPad) { fullPad = false } else
+    if (full && canFull) FullScreen(pad = false, onHome = goPad) { full = false } else
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding().navigationBarsPadding(),
+            .statusBarsPadding().displayCutoutPadding().navigationBarsPadding(),
     ) {
-        TopBar(typing, { typing = !typing }, { showConnect = true }, { showSettings = true }, ::toggleScreen, { showDisplays = true })
+        TopBar(typing, { typing = !typing }, { showConnect = true }, { showSettings = true }, ::toggleScreen, { showDisplays = true },
+            onFull = if (canFull) ({ full = true }) else null)
         PendingBar()
         DictationReview()
         val keys: @Composable (Modifier) -> Unit = { m -> if (typing) TypePanel(m) else KeyboardPanel(m) }
@@ -145,12 +190,12 @@ fun App() {
                     ScreenView(Modifier.weight(1.5f).fillMaxSize())
                     Spacer(Modifier.width(6.dp))
                     Column(Modifier.weight(1f).fillMaxSize()) {
-                        Touchpad(Modifier.weight(1f).fillMaxWidth())
+                        Touchpad(Modifier.weight(1f).fillMaxWidth(), onFull = { fullPad = true }, onPanelSwipe = { typing = it }, onThreeTap = goPad)
                         Spacer(Modifier.height(4.dp))
                         keys(Modifier.weight(1f).fillMaxWidth())
                     }
                 } else {
-                    Touchpad(Modifier.weight(1f).fillMaxSize())
+                    Touchpad(Modifier.weight(1f).fillMaxSize(), onFull = { fullPad = true }, onPanelSwipe = { typing = it }, onThreeTap = goPad)
                     Spacer(Modifier.width(6.dp))
                     keys(Modifier.weight(1.2f).fillMaxSize())
                 }
@@ -165,7 +210,7 @@ fun App() {
                 Column(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxWidth().height(total - panel)) {
                         if (mirror) ScreenView(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp))
-                        Touchpad(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp))
+                        Touchpad(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), onFull = { fullPad = true }, onPanelSwipe = { typing = it }, onThreeTap = goPad)
                     }
                     keys(Modifier.fillMaxWidth().height(panel).padding(bottom = imeNowDp))
                 }
@@ -288,7 +333,7 @@ private fun BarChip(label: String, active: Boolean = false, onLong: (() -> Unit)
 @Composable
 private fun TopBar(
     typing: Boolean, onType: () -> Unit, onConnect: () -> Unit, onSettings: () -> Unit,
-    onScreen: () -> Unit, onDisplays: () -> Unit,
+    onScreen: () -> Unit, onDisplays: () -> Unit, onFull: (() -> Unit)? = null,
 ) {
     val color = when (PadClient.state) {
         LinkState.Connected -> Color(0xFF3DDC84)
@@ -313,11 +358,83 @@ private fun TopBar(
         Spacer(Modifier.width(4.dp))
         BarChip("🖥", active = Prefs.screen, onLong = onDisplays, onClick = onScreen)
         Spacer(Modifier.width(4.dp))
+        if (onFull != null) { BarChip("⛶", onClick = onFull); Spacer(Modifier.width(4.dp)) }
         BarChip(if (PadClient.found.isNotEmpty() && !PadClient.connected) "Connect·${PadClient.found.size}" else "Connect", onClick = onConnect)
         Spacer(Modifier.width(4.dp))
         BarChip(if (typing) "Keys" else "Type", active = typing, onClick = onType)
         Spacer(Modifier.width(4.dp))
         BarChip("⚙", onClick = onSettings)
+    }
+}
+
+/** Full screen (status bar already hidden app-wide; nav bar kept so swipe-up Home stays one gesture), with small
+ *  floating controls (exit, Keys, Type, dictate). Keys / Type open underneath.
+ *  pad = false: the portrait Mac display across the whole phone. Touch mode 👆 = tap where you touch
+ *  (click/drag/pinch-zoom the mirror); 🖱 = the whole screen is a trackpad that moves the Mac cursor relatively.
+ *  pad = true: the touchpad across the whole phone (controls top-left, clear of the click strips). */
+@Composable
+private fun FullScreen(
+    pad: Boolean, onConnect: () -> Unit = {}, onSettings: () -> Unit = {}, onHome: () -> Unit = {}, onExit: () -> Unit,
+) {
+    var panel by rememberSaveable { mutableStateOf(0) }   // 0 = none, 1 = Keys, 2 = Type
+    // 3-finger swipe on the trackpad: left = Keys, right = Type; the same swipe again closes it.
+    val panelSwipe: (Boolean) -> Unit = { type -> val want = if (type) 2 else 1; panel = if (panel == want) 0 else want }
+    val threeTap: () -> Unit = { panel = 0; onHome() }
+    Column(
+        Modifier.fillMaxSize().background(Color.Black).displayCutoutPadding().navigationBarsPadding()
+            .then(if (panel == 2) Modifier.imePadding() else Modifier),
+    ) {
+        PendingBar()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (pad) Touchpad(Modifier.fillMaxSize().padding(4.dp), onPanelSwipe = panelSwipe, onThreeTap = threeTap) else {
+                ScreenView(Modifier.fillMaxSize())
+                // Trackpad mode: a transparent layer over the mirror takes every touch, so the video stays visible
+                // but nothing reaches its tap-to-click / zoom handling.
+                if (Prefs.fullPad) Box(Modifier.fillMaxSize().systemGestureExclusion().trackpadInput(panelSwipe, threeTap))
+            }
+            Row(Modifier.align(if (pad) Alignment.TopStart else Alignment.BottomStart).padding(if (pad) 10.dp else 6.dp).alpha(0.8f),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                BarChip("✕") { onExit() }
+                if (!pad) BarChip(if (Prefs.fullPad) "🖱" else "👆", active = Prefs.fullPad) { Prefs.fullPad = !Prefs.fullPad; Prefs.save() }
+                if (pad) { LinkChip(onConnect); BarChip("⚙", onClick = onSettings) }
+                BarChip("⌨", active = panel == 1) { panel = if (panel == 1) 0 else 1 }
+                BarChip("Type", active = panel == 2) { panel = if (panel == 2) 0 else 2 }
+                DictateButton()
+            }
+            // Full-screen touchpad: a second row under the controls for Tab, Mac Copy / Paste (⌘C / ⌘V) and Enter.
+            if (pad) Row(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 48.dp).alpha(0.8f),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                BarChip("Tab ⇥") { PadClient.tap(VK.TAB); Mods.consume() }
+                BarChip("Copy") { PadClient.combo(intArrayOf(VK.CMD), 8) }
+                BarChip("Paste") { PadClient.combo(intArrayOf(VK.CMD), 9) }
+                BarChip("Enter ⏎") { PadClient.tap(VK.RETURN); Mods.consume() }
+            }
+        }
+        when (panel) {
+            1 -> KeyboardPanel(Modifier.fillMaxWidth().height(250.dp))
+            2 -> TypePanel(Modifier.fillMaxWidth().height(170.dp))
+        }
+    }
+    DictationReview()
+}
+
+/** Full-screen touchpad's link status: a coloured dot (green / amber / red); says "Connect" when not connected. */
+@Composable
+private fun LinkChip(onConnect: () -> Unit) {
+    val color = when (PadClient.state) {
+        LinkState.Connected -> Color(0xFF3DDC84)
+        LinkState.Connecting -> Color(0xFFFFB300)
+        LinkState.Idle -> Color(0xFFE5484D)
+    }
+    Box(
+        Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF2B2D33))
+            .clickable { onConnect() }.padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+            if (!PadClient.connected) Text("  Connect", fontSize = 12.sp, color = Color.White)
+        }
     }
 }
 
@@ -470,6 +587,9 @@ internal fun SettingsDialog(onClose: () -> Unit) {
                 SwitchRow("Touch control on Mac screen mirror (off = view only)", Prefs.mirrorTouch) { Prefs.mirrorTouch = it; Prefs.save() }
                 SwitchRow("Left/right click strips", Prefs.strips) { Prefs.strips = it; Prefs.save() }
                 SwitchRow("Haptic feedback", Prefs.haptics) { Prefs.haptics = it; Prefs.save() }
+                SwitchRow("Open in full-screen touchpad", Prefs.startFull) { Prefs.startFull = it; Prefs.save() }
+                SwitchRow("Block notification shade while PadKey is open", Prefs.blockShade) { Prefs.blockShade = it; Prefs.save() }
+                if (Prefs.blockShade && android.os.Build.VERSION.SDK_INT >= 31) ShadeGuardHint()
                 SwitchRow("Press Return after typed text", Prefs.returnAfter) { Prefs.returnAfter = it; Prefs.save() }
                 SwitchRow("Review dictation before sending (edit, then Send)", Prefs.reviewDictation) { Prefs.reviewDictation = it; Prefs.save() }
                 ChoiceRow("Insert text by", listOf("Paste", "Type keystrokes"), if (Prefs.insertPaste) 0 else 1) { Prefs.insertPaste = it == 0; Prefs.save() }
@@ -490,6 +610,29 @@ internal fun SettingsDialog(onClose: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = { Prefs.save(); onClose() }) { Text("Done") } },
     )
+}
+
+/** Shown under the shade switch until the ShadeGuard accessibility service is on (Android needs the user to enable it). */
+@Composable
+private fun ShadeGuardHint() {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(ShadeGuard.enabled(ctx)) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner) {   // re-check when coming back from Accessibility settings
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) on = ShadeGuard.enabled(ctx)
+        }
+        owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    if (on) return
+    Column(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
+        Text("Needs one-time setup: Accessibility > Installed apps > \"PadKey: block notification shade\" > On. " +
+            "If it is greyed out: App info > ⋮ > Allow restricted settings, then try again.", fontSize = 12.sp, color = Color(0xFF9A9CA3))
+        TextButton(onClick = {
+            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }) { Text("Open Accessibility settings") }
+    }
 }
 
 @Composable

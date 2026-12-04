@@ -35,6 +35,9 @@ object Prefs {
     var display by mutableStateOf(0)      // which Mac display to mirror
     var follow by mutableStateOf(false)   // keep the Mac cursor centered while zoomed in
     var mirrorTouch by mutableStateOf(true)  // screen mirror reacts to touch (off: view only, ignores every touch)
+    var blockShade by mutableStateOf(true)   // keep the notification shade closed while PadKey is in front (needs ShadeGuard on)
+    var startFull by mutableStateOf(true)    // PadKey opens in the full-screen touchpad (off: classic layout)
+    var fullPad by mutableStateOf(false)     // full-screen mirror: whole screen is a relative trackpad (off: tap where you touch)
 
     fun init(ctx: Context) {
         sp = ctx.getSharedPreferences("padkey", Context.MODE_PRIVATE)
@@ -62,6 +65,9 @@ object Prefs {
         display = sp.getInt("display", 0)
         follow = sp.getBoolean("follow", false)
         mirrorTouch = sp.getBoolean("mirrorTouch", true)
+        fullPad = sp.getBoolean("fullPad", false)
+        blockShade = sp.getBoolean("blockShade", true)
+        startFull = sp.getBoolean("startFull", true)
     }
 
     fun save() {
@@ -75,7 +81,7 @@ object Prefs {
             .putBoolean("reviewDictation", reviewDictation)
             .putString("geminiKey", geminiKey).putString("dictionary", dictionary).putBoolean("phoneMic", phoneMic)
             .putBoolean("screen", screen).putInt("display", display).putBoolean("follow", follow)
-            .putBoolean("mirrorTouch", mirrorTouch)
+            .putBoolean("mirrorTouch", mirrorTouch).putBoolean("fullPad", fullPad).putBoolean("blockShade", blockShade).putBoolean("startFull", startFull)
             .apply()
     }
 
