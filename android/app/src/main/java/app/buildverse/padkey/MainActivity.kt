@@ -603,6 +603,10 @@ internal fun SettingsDialog(onClose: () -> Unit) {
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
                 OutlinedTextField(Prefs.dictionary, { Prefs.dictionary = it; Prefs.save() },
                     label = { Text("Dictionary (comma-separated terms)") }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                OutlinedTextField(Prefs.snippets, { Prefs.snippets = it; Prefs.save() }, minLines = 2,
+                    label = { Text("Snippets (one per line: my calendly => https://…)") }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                SwitchRow("Verbatim dictation (keep every word, only add punctuation)", Prefs.verbatim) { Prefs.verbatim = it; Prefs.save() }
+                SwitchRow("Use the text around the Mac's cursor (sent to Gemini; select text and speak an edit like \"make this formal\")", Prefs.macContext) { Prefs.macContext = it; Prefs.save() }
                 if (Prefs.pairings.isNotEmpty()) {
                     TextButton(onClick = { Prefs.forgetPairings() }) { Text("Forget paired Macs (${Prefs.pairings.size})") }
                 }

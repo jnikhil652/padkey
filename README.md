@@ -94,7 +94,7 @@ The Mac menu lists paired phones and has **Forget all phones**. Several phones a
 - Every connection (control and video) derives fresh session keys from the long-term secret and random nonces from both sides, and sends length-prefixed AES-256-GCM frames with per-direction counters (forgery, replay and reordering break the connection).
 - Unpaired clients can only attempt `hello`/`pair`: no input, no video, on both ports.
 - Limit: this is not a full PAKE. An active attacker on your LAN during the 2-minute pairing window could try to guess the PIN offline. Pair on a trusted network. Details: [PROTOCOL.md](PROTOCOL.md).
-- Dictation sends audio to Google's Gemini API with the key you put in Settings (stored on the phone only).
+- Dictation sends audio to Google's Gemini API with the key you put in Settings (stored on the phone only), plus the text around the Mac's cursor (up to ~600 characters before, ~300 after and any selection; never from password fields) unless you turn that off in Settings. Snippet expansions stay on the phone: only trigger phrases are sent.
 
 ## Using the phone app
 
@@ -111,6 +111,13 @@ the Mac (optional "Return after").
 Dictation (🎤): add your Gemini API key in Settings. Hold to talk, or tap to lock on and tap again to stop; a countdown appears
 in the last 30 s of the 8-minute limit, and long recordings are transcribed in chunks. Pending text, if any, shows in an orange
 bar with Send now / Copy / Discard; a failed transcription can be retried.
+
+Dictation uses the same prompt as DScribe. While you talk, PadKey asks the Mac for the text around its cursor (Settings >
+*Use the text around the Mac's cursor*), so new text continues the sentence: capitalisation, a leading space when needed,
+names spelled the way they already are. **Edit mode:** select text on the Mac, then hold 🎤 and say an instruction such as
+"make this more formal" or "translate this to Hindi"; the selection is replaced with the edited text. Other Settings:
+*Verbatim dictation* keeps every word, *Snippets* (`my calendly => https://calendly.com/you/30min`, one per line) insert
+saved text when you say the trigger, and the dictionary matches sound-alikes ("Git Hub" -> "GitHub").
 
 Screen mirror (🖥): toggles a live view of the Mac screen (portrait: screen / touchpad / keyboard in thirds; landscape: screen
 left). Long-press 🖥 to pick the display. Tap = click, double-tap = double-click, long-press = right-click, one-finger drag =

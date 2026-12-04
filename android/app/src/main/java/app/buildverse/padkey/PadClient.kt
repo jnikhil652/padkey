@@ -283,6 +283,7 @@ object PadClient {
                         if (System.currentTimeMillis() - darkSetAt > 3000) macDark = o.optBoolean("dark", false)
                     }
                     "caps" -> capsOn = o.optBoolean("on")
+                    "ctx" -> Voice.onContext(o)
                     "ack" -> { val id = o.optLong("id"); if (id == imgPending) { imgPending = 0; imgStatus = "Photo pasted on the Mac" } else Outbox.ack(id) }
                     "error" -> { message = "Mac: " + o.optString("msg"); autoConnect = false }
                 }
@@ -353,6 +354,8 @@ object PadClient {
         if (macDark) wake() else displaySleep()
         macDark = !macDark; darkSetAt = System.currentTimeMillis()   // flip now; pongs take over after 3 s
     }
+    /** Ask the Mac for the text around its cursor; it answers `ctx` (see [Voice.onContext]). */
+    fun requestContext(id: Long) = send("{\"t\":\"ctxreq\",\"id\":$id}")
     fun media(k: String) = send("{\"t\":\"media\",\"k\":\"$k\"}")
     /** Text (dictation, Type mode) with an id the Mac acknowledges; see [Outbox]. Paste or keystrokes per setting. */
     fun sendText(p: Pending) {

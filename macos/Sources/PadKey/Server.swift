@@ -334,6 +334,10 @@ private final class Conn {
             if let id = id { server.recentTextIds.append(id); if server.recentTextIds.count > 64 { server.recentTextIds.removeFirst() } }
             let ack: () -> Void = { [weak self] in if let id = id { self?.send(["t": "ack", "id": id]) } }
             if t == "paste" { inj.paste(s, enter: enter, done: ack) } else { inj.text(s, enter: enter, done: ack) }
+        case "ctxreq": // phone dictation started: send the text around the Mac's cursor (see FocusContext)
+            var r = FocusContext.capture()
+            r["t"] = "ctx"; r["id"] = o["id"] ?? 0
+            send(r)
         case "media": if let k = o["k"] as? String { inj.media(k) }
         case "release": inj.releaseAll()
         case "wake": // lift the blackout, and wake displays that really slept (as if the user touched the Mac)

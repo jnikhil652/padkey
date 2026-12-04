@@ -30,6 +30,9 @@ object Prefs {
     var reviewDictation by mutableStateOf(true)   // phone-mic dictation: edit the transcript before it is sent
     var geminiKey by mutableStateOf("")
     var dictionary by mutableStateOf("")
+    var verbatim by mutableStateOf(false)      // dictation keeps every word (no filler removal / rephrasing)
+    var snippets by mutableStateOf("")         // "trigger => expansion" per line; expansions never go to Gemini
+    var macContext by mutableStateOf(true)     // send the text around the Mac's cursor to Gemini (cursor-aware dictation, edit mode)
     var phoneMic by mutableStateOf(true)
     var screen by mutableStateOf(false)   // Mac screen mirror (3-way layout) on/off
     var display by mutableStateOf(0)      // which Mac display to mirror
@@ -60,6 +63,9 @@ object Prefs {
         reviewDictation = sp.getBoolean("reviewDictation", true)
         geminiKey = sp.getString("geminiKey", "") ?: ""
         dictionary = sp.getString("dictionary", "") ?: ""
+        verbatim = sp.getBoolean("verbatim", false)
+        snippets = sp.getString("snippets", "") ?: ""
+        macContext = sp.getBoolean("macContext", true)
         phoneMic = sp.getBoolean("phoneMic", true)
         screen = sp.getBoolean("screen", false)
         display = sp.getInt("display", 0)
@@ -80,6 +86,7 @@ object Prefs {
             .putBoolean("haptics", haptics).putBoolean("returnAfter", returnAfter)
             .putBoolean("reviewDictation", reviewDictation)
             .putString("geminiKey", geminiKey).putString("dictionary", dictionary).putBoolean("phoneMic", phoneMic)
+            .putBoolean("verbatim", verbatim).putString("snippets", snippets).putBoolean("macContext", macContext)
             .putBoolean("screen", screen).putInt("display", display).putBoolean("follow", follow)
             .putBoolean("mirrorTouch", mirrorTouch).putBoolean("fullPad", fullPad).putBoolean("blockShade", blockShade).putBoolean("startFull", startFull)
             .apply()
