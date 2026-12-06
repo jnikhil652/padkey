@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 // macOS virtual keycodes (kVK_*)
 object VK {
     const val RETURN = 36; const val TAB = 48; const val SPACE = 49; const val DELETE = 51; const val ESC = 53
-    const val CMD = 55; const val SHIFT = 56; const val OPT = 58; const val CTRL = 59; const val FN = 63
+    const val CMD = 55; const val SHIFT = 56; const val OPT = 58; const val CTRL = 59; const val FN = 63; const val RIGHT_OPT = 61
     const val LEFT = 123; const val RIGHT = 124; const val DOWN = 125; const val UP = 126
     const val HOME = 115; const val END = 119; const val PGUP = 116; const val PGDN = 121; const val FWDDEL = 117
     val F = intArrayOf(122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111)

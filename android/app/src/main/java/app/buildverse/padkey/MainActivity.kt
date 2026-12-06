@@ -354,6 +354,8 @@ private fun TopBar(
         Spacer(Modifier.width(4.dp))
         DictateButton()
         Spacer(Modifier.width(4.dp))
+        RightOptionKey()
+        Spacer(Modifier.width(4.dp))
         BarChip(if (PadClient.macDark) "☀" else "☾") { PadClient.toggleDisplay() }   // ☾ = turn Mac screen off, ☀ = wake it
         Spacer(Modifier.width(4.dp))
         BarChip("🖥", active = Prefs.screen, onLong = onDisplays, onClick = onScreen)
@@ -400,6 +402,7 @@ private fun FullScreen(
                 BarChip("⌨", active = panel == 1) { panel = if (panel == 1) 0 else 1 }
                 BarChip("Type", active = panel == 2) { panel = if (panel == 2) 0 else 2 }
                 DictateButton()
+                RightOptionKey()
             }
             // Full-screen touchpad: a second row under the controls for Tab, Mac Copy / Paste (⌘C / ⌘V) and Enter.
             if (pad) Row(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 48.dp).alpha(0.8f),
@@ -701,4 +704,28 @@ private fun DictateButton() {
             },
         contentAlignment = Alignment.Center,
     ) { Text(when { showLocked -> "■ Stop"; busy -> "…"; else -> "🎤" }, fontSize = if (showLocked) 11.sp else 15.sp, color = Color.White) }
+}
+
+/** A real Right Option key for DScribe on the Mac, independent of the mic button's mode.
+ *  Down while the finger is down, up on release, so DScribe sees exactly a physical key:
+ *  hold = push-to-talk, double-tap = hands-free. */
+@Composable
+private fun RightOptionKey() {
+    val ctx = LocalContext.current
+    var down by remember { mutableStateOf(false) }
+    // Never leave Option stuck on the Mac if this key leaves the screen while held.
+    DisposableEffect(Unit) { onDispose { if (down) PadClient.key(VK.RIGHT_OPT, false) } }
+    Box(
+        Modifier.height(32.dp).width(40.dp).clip(CircleShape)
+            .background(if (down) Color(0xFFE5484D) else Color(0xFF2B2D33))
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown().consume()
+                    Haptics.tick(ctx, strong = true)
+                    PadClient.key(VK.RIGHT_OPT, true); down = true
+                    try { waitForUpOrCancellation() } finally { PadClient.key(VK.RIGHT_OPT, false); down = false }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) { Text("⌥", fontSize = 16.sp, color = Color.White) }
 }

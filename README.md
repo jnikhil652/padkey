@@ -9,6 +9,7 @@ Open-source remote for your Mac, from your Android phone, over Wi-Fi. No physica
 - **Touchpad**: move, tap / double-tap, tap-hold drag, two-finger scroll and right-click, **pinch = Cmd+ / Cmd-** (zoom), three-finger swipes for Spaces and Mission Control
 - **Full Mac keyboard**: Cmd/Opt/Ctrl/Fn, **Caps Lock** (shows its locked state), arrows, F-keys, media keys, a shortcut strip, and modifiers that latch or lock
 - **Voice dictation**: hold 🎤 and speak (tap to lock hands-free, up to 8 minutes); Gemini cleans up the text, which is pasted on the Mac (or trigger [DScribe](https://github.com/jnikhil652/dscribe) on the Mac). Text is never lost: if the Mac is unreachable it is kept, shown, copied to the phone clipboard and sent when you reconnect
+- **⌥ key for DScribe**: a Right Option key next to 🎤 in the top bar and the full-screen controls. It behaves like the physical key, so DScribe on the Mac starts listening while you hold it and goes hands-free on a double-tap, whatever the 🎤 mode is
 - **Type mode**: use your Android keyboard (swipe/voice typing) and send the text
 - **Paste or type**: dictation and Type mode insert through the Mac clipboard (fast, exact; your clipboard is restored) or as keystrokes (Settings > Insert text by)
 - **Screen mirror**: tap 🖥 for a live H.264 view of the Mac screen (Standard or Sharp quality). Tap = click, double-tap = double-click, long-press = right-click, drag = mouse drag, pinch = zoom, two-finger drag = pan
@@ -108,11 +109,25 @@ Keyboard: modifiers (shift, ctrl, opt, cmd, fn) tap = one-shot for the next key/
 (Copy, Paste, ..., Spotlight, Close, Quit, Shot, Lock). **Type** = text field using the Android keyboard; Send inserts the text on
 the Mac (optional "Return after").
 
-Dictation (🎤): add your Gemini API key in Settings. Hold to talk, or tap to lock on and tap again to stop; a countdown appears
-in the last 30 s of the 8-minute limit, and long recordings are transcribed in chunks. Pending text, if any, shows in an orange
-bar with Send now / Copy / Discard; a failed transcription can be retried.
+Voice has two modes, set in Settings > *Mic button uses phone mic*:
 
-Dictation uses the same prompt as DScribe. While you talk, PadKey asks the Mac for the text around its cursor (Settings >
+| | **Phone mic** (default, switch on) | **Mac DScribe** (switch off) |
+|---|---|---|
+| 🎤 does | Records on the phone, sends it to Gemini from the phone, then pastes the text on the Mac | Holds Right Option (keycode 61) on the Mac, so [DScribe](https://github.com/jnikhil652/dscribe) listens with the Mac's mic |
+| Needs | A Gemini API key in PadKey Settings | DScribe running on the Mac, its hotkey left on *Right ⌥* |
+| Hold / tap | Hold to talk; tap to lock on, tap again to stop | Hold to talk; tap to lock on (Option stays held), tap again to stop |
+
+**⌥ key**: next to 🎤 (top bar and the full-screen controls) is a separate Right Option key, whatever the mode. It sends key
+down when you press and key up when you let go, exactly like the physical key, so DScribe's own gestures work: hold = push-to-talk,
+double-tap = DScribe hands-free. It is released if the touch is cancelled or the key leaves the screen, and the Mac releases
+every held key when the phone disconnects, so Option can't stay stuck. Use it to keep 🎤 on the phone mic and still reach
+DScribe (for example its *Only my voice* gating, or the Mac's better microphone).
+
+Phone mic mode: add your Gemini API key in Settings. A countdown appears in the last 30 s of the 8-minute limit, and long
+recordings are transcribed in chunks. Pending text, if any, shows in an orange bar with Send now / Copy / Discard; a failed
+transcription can be retried.
+
+Phone mic dictation uses the same prompt as DScribe. While you talk, PadKey asks the Mac for the text around its cursor (Settings >
 *Use the text around the Mac's cursor*), so new text continues the sentence: capitalisation, a leading space when needed,
 names spelled the way they already are. **Edit mode:** select text on the Mac, then hold 🎤 and say an instruction such as
 "make this more formal" or "translate this to Hindi"; the selection is replaced with the edited text. Other Settings:

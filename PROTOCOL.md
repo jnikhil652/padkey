@@ -101,6 +101,10 @@ Modifier keycodes (Cmd 55, Shift 56, Option 58, Ctrl 59, Fn 63; right-hand 54/60
 Mac as held state and applied to every following keyboard and mouse event. The optional `f` bitmask adds flags to a single
 event only: shift = 1, ctrl = 2, alt/option = 4, cmd = 8, fn = 16, caps = 32.
 
+A modifier `key` is posted as a `flagsChanged` event carrying its own keycode (so apps can tell Right Option 61 from Left
+Option 58). The phone's 🎤 in Mac DScribe mode and its ⌥ key both send `{"t":"key","c":61,"d":true}` on press and
+`"d":false` on release, which DScribe on the Mac reads as its Right Option hotkey.
+
 ## Screen mirror
 
 | Message | Direction | Fields | Meaning |
